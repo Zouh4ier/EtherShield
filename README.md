@@ -28,7 +28,7 @@ Only use the fake test keys printed by Anvil. Never use a real private key.
 ## Status
 
 - [x] Reentrancy
-- [ ] Access control
+- [x] Access control
 - [ ] tx.origin
 - [ ] Signature replay
 - [ ] Front-running / MEV
