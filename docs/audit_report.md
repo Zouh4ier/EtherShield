@@ -36,6 +36,16 @@
 - Residual limits: the owner can still be tricked into signing a direct transfer to the attacker (social engineering); a single owner key remains a single point of failure.
 ## Finding 4 - Signature replay (TODO)
 ## Finding 5 - Front-running / MEV (TODO)
-## Finding 6 - Denial of Service (TODO)
+## Finding 6 - Denial of Service in VulnerableAuction.bid()
+
+- Severity: High
+- Contract: src/vulnerable/VulnerableAuction.sol
+- Description: bid() refunds the previous highest bidder with an external call and requires it to succeed. If the previous bidder is a contract that rejects ETH, every new bid reverts.
+- Impact: The auction is blocked forever. The attacker (DoSAttacker) wins with a low bid of 2 ether while honest users offering 5 ether are rejected. No funds are stolen, but the contract becomes unusable.
+- Proof: test_exploit_attacker_blocks_auction in test/DoS.t.sol
+- Root cause: "Push" payment: a critical operation depends on the success of an external call to an address controlled by a user.
+- Fix: src/fixed/FixedAuction.sol uses the pull-payment pattern. bid() only records the amount owed in pendingReturns; each user withdraws their own funds with withdraw(), which follows Checks-Effects-Interactions.
+- Validation: test_fixed_auction_keeps_working passes (bob outbids the attacker), test_fixed_outbid_user_can_withdraw confirms refunds work and cannot be claimed twice, testFuzz_fixed_refund_is_credited checks 256 random bid pairs.
+- Residual limits: users must call withdraw() themselves (worse UX); the auction has no end time or winner payout in this lab version; DoS by gas exhaustion (unbounded loops) is not covered.
 
 ## Slither results (TODO)
