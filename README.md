@@ -32,4 +32,4 @@ Only use the fake test keys printed by Anvil. Never use a real private key.
 - [X] tx.origin
 - [ ] Signature replay
 - [ ] Front-running / MEV
-- [ ] Denial of service
+- [X] Denial of service
