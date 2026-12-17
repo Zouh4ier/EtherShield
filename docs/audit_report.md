@@ -24,7 +24,16 @@
 - Validation: test_fixed_hacker_cannot_change_fee, test_fixed_hacker_cannot_withdraw, test_fixed_hacker_cannot_give_himself_a_role and the fuzz test pass (attack reverts). test_fixed_admin_can_set_fee_and_withdraw confirms the real admin still works.
 - Residual limits: the admin key is a single point of failure (no multisig or timelock).
 
-## Finding 3 - tx.origin (TODO)
+## Finding 3 - tx.origin authentication in VulnerableWallet
+- Severity: High
+- Contract: src/vulnerable/VulnerableWallet.sol
+- Description: transfer() checks `tx.origin == owner`. tx.origin is the account that started the transaction, not the direct caller. If the owner is tricked into calling a malicious contract, that contract can call transfer() and the check still passes.
+- Impact: Phishing. A malicious contract (TxOriginAttacker, "claimReward") drains the whole wallet as soon as the owner interacts with it. In our test the hacker steals 10 ether.
+- Proof: test_exploit_phishing_drains_vulnerable_wallet in test/TxOrigin.t.sol
+- Root cause: Using tx.origin for authorization instead of msg.sender.
+- Fix: src/fixed/FixedWallet.sol checks `msg.sender == owner`. When the call passes through the attacker contract, msg.sender is the attacker, so the call reverts with "not owner".
+- Validation: test_fixed_wallet_blocks_phishing passes (attack reverts, funds stay in the wallet). test_fixed_owner_can_still_transfer confirms the real owner can still send funds.
+- Residual limits: the owner can still be tricked into signing a direct transfer to the attacker (social engineering); a single owner key remains a single point of failure.
 ## Finding 4 - Signature replay (TODO)
 ## Finding 5 - Front-running / MEV (TODO)
 ## Finding 6 - Denial of Service (TODO)
