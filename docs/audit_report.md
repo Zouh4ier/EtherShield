@@ -25,6 +25,7 @@
 - Residual limits: the admin key is a single point of failure (no multisig or timelock).
 
 ## Finding 3 - tx.origin authentication in VulnerableWallet
+
 - Severity: High
 - Contract: src/vulnerable/VulnerableWallet.sol
 - Description: transfer() checks `tx.origin == owner`. tx.origin is the account that started the transaction, not the direct caller. If the owner is tricked into calling a malicious contract, that contract can call transfer() and the check still passes.
@@ -34,8 +35,22 @@
 - Fix: src/fixed/FixedWallet.sol checks `msg.sender == owner`. When the call passes through the attacker contract, msg.sender is the attacker, so the call reverts with "not owner".
 - Validation: test_fixed_wallet_blocks_phishing passes (attack reverts, funds stay in the wallet). test_fixed_owner_can_still_transfer confirms the real owner can still send funds.
 - Residual limits: the owner can still be tricked into signing a direct transfer to the attacker (social engineering); a single owner key remains a single point of failure.
-## Finding 4 - Signature replay (TODO)
+
+## Finding 4 - Signature replay in VulnerableVoucherVault.claim()
+
+- Severity: Critical
+- Contract: src/vulnerable/VulnerableVoucherVault.sol
+- Description: claim() accepts a voucher signed by the owner over (to, amount) only. The signed message has no nonce, no expiry and no domain separation, so a valid signature stays valid forever and on any contract that uses the same format.
+- Impact: (1) Same-contract replay: a 1 ether voucher is reused 10 times and drains the whole 10 ether vault. (2) Cross-contract replay: the same voucher also pays on a second vault owned by the same signer.
+- Proof: test_exploit_replay_same_signature_drains_vault and test_exploit_cross_contract_replay in test/SignatureReplay.t.sol
+- Root cause: The signature does not bind the message to a single use (nonce), a time window (deadline) or a specific contract and chain (domain).
+- Fix: src/fixed/FixedVoucherVault.sol uses OpenZeppelin EIP712 typed data: Claim(to, amount, nonce, deadline). The domain includes name, version, chainId and the contract address. The nonce is incremented before the ETH transfer, and expired vouchers are rejected. OpenZeppelin ECDSA also rejects malleable signatures.
+- Validation: test_fixed_replay_is_blocked, test_fixed_expired_signature_is_rejected and test_fixed_cross_contract_replay_is_blocked pass (all revert). test_fixed_honest_claim_works confirms normal use. testFuzz_fixed_voucher_used_only_once checks 256 random amounts.
+- Residual limits: the owner cannot cancel a voucher before its deadline (no revoke function); if the owner's private key is stolen, the attacker can sign any voucher; a pending claim transaction can still be front-run, but the funds always go to the signed "to" address.
+
 ## Finding 5 - Front-running / MEV (TODO)
+
+
 ## Finding 6 - Denial of Service in VulnerableAuction.bid()
 
 - Severity: High
