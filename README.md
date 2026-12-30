@@ -31,5 +31,5 @@ Only use the fake test keys printed by Anvil. Never use a real private key.
 - [x] Access control
 - [X] tx.origin
 - [X] Signature replay
-- [ ] Front-running / MEV
+- [X] Front-running / MEV
 - [X] Denial of service
