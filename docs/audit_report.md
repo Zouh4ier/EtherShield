@@ -48,8 +48,17 @@
 - Validation: test_fixed_replay_is_blocked, test_fixed_expired_signature_is_rejected and test_fixed_cross_contract_replay_is_blocked pass (all revert). test_fixed_honest_claim_works confirms normal use. testFuzz_fixed_voucher_used_only_once checks 256 random amounts.
 - Residual limits: the owner cannot cancel a voucher before its deadline (no revoke function); if the owner's private key is stolen, the attacker can sign any voucher; a pending claim transaction can still be front-run, but the funds always go to the signed "to" address.
 
-## Finding 5 - Front-running / MEV (TODO)
+## Finding 5 - Front-running in VulnerablePuzzle.solve()
 
+- Severity: High
+- Contract: src/vulnerable/VulnerablePuzzle.sol
+- Description: solve() pays the reward to the first caller who sends the correct answer, and the answer is sent in clear text. Pending transactions are public in the mempool, so anyone can copy the answer and submit it with a higher gas price to be executed first.
+- Impact: The person who solved the puzzle loses the reward to a bot. In our test the bot takes the 10 ether reward and Alice's transaction reverts with "already solved". This is a form of MEV (value extracted by reordering transactions).
+- Proof: test_exploit_bot_steals_reward_by_copying_answer in test/FrontRunning.t.sol
+- Root cause: A secret that gives a reward is published in a pending transaction, and the outcome depends only on transaction order.
+- Fix: src/fixed/FixedPuzzle.sol uses commit-reveal. The player first commits keccak256(player, answer, salt), then reveals the answer and the salt at least one block later. The player's address in the commitment makes a copied commit or reveal useless, the salt prevents guessing the answer from the commitment, and the one-block delay prevents a late commit from being revealed before the honest player.
+- Validation: test_fixed_bot_copying_reveal_fails ("no commit"), test_fixed_bot_copying_commit_fails ("commit mismatch"), test_fixed_bot_late_commit_cannot_jump_ahead and test_fixed_reveal_in_same_block_is_rejected ("reveal too early") pass. test_fixed_honest_commit_reveal_works confirms normal use, and testFuzz_fixed_stranger_cannot_use_alice_commit checks 256 random attacker addresses.
+- Residual limits: two transactions are needed (more gas, worse UX); a block producer could still censor or delay a reveal; other MEV attacks such as sandwich attacks on DEX swaps need different defences (slippage limits, deadlines, private transaction relays).
 
 ## Finding 6 - Denial of Service in VulnerableAuction.bid()
 
